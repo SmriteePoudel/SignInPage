@@ -1,54 +1,36 @@
-import { NextRequest, NextResponse } from 'next/server';
+
+import { NextApiRequest, NextApiResponse } from 'next';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-export async function POST(req: NextRequest) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
   try {
-    const body = await req.json();
-    const { name, email, password, status } = body as {
-      name: string;
-      email: string;
-      password: string;
-      status: string;
-    };
+    const { name, email, password, status } = req.body;
 
-   
     if (!name || !email || !password || !status) {
-      return NextResponse.json(
-        { error: 'All fields (name, email, password, status) are required.' },
-        { status: 400 }
-      );
+      return res.status(400).json({ error: 'All fields are required.' });
     }
 
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
-
+    const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
-      return NextResponse.json({ error: 'User already exists.' }, { status: 409 });
+      return res.status(409).json({ error: 'User already exists.' });
     }
 
-    
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    
     const newUser = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        status,
-      },
+      data: { name, email, password: hashedPassword, status },
     });
 
-    return NextResponse.json(
-      { message: 'User registered successfully', user: newUser },
-      { status: 201 }
-    );
+    return res.status(201).json({ message: 'User registered successfully', user: newUser });
   } catch (error) {
     console.error('Register Error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
